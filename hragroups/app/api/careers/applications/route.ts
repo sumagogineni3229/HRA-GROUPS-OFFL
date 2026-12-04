@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -34,11 +33,13 @@ function isHttpUrl(value: string) {
   return /^https?:\/\//i.test(value);
 }
 
-// Upload the actual resume file to Supabase Storage.
+// Upload resume to Supabase Storage
 async function uploadResume(file: File): Promise<string> {
   const allowedExtensions = [".pdf", ".doc", ".docx"];
   const fileName = file.name.toLowerCase();
-  const extension = allowedExtensions.find((ext) => fileName.endsWith(ext));
+  const extension = allowedExtensions.find((ext) =>
+    fileName.endsWith(ext)
+  );
 
   if (!extension) {
     throw new Error("Only PDF, DOC, and DOCX resumes are allowed.");
@@ -78,15 +79,15 @@ async function uploadResume(file: File): Promise<string> {
     throw new Error("Resume upload failed. Please try again.");
   }
 
-  // Store this path in Prisma, not a temporary signed URL.
   return objectPath;
 }
 
-// Generate a temporary URL for an admin to view/download a resume.
-async function createResumeSignedUrl(resumePath: string): Promise<string | null> {
+// Generate temporary signed URL for admin resume access
+async function createResumeSignedUrl(
+  resumePath: string
+): Promise<string | null> {
   if (!resumePath) return null;
 
-  // Support old applications that already contain a full URL.
   if (isHttpUrl(resumePath)) return resumePath;
 
   const { url } = getSupabaseConfig();
@@ -123,7 +124,7 @@ async function createResumeSignedUrl(resumePath: string): Promise<string | null>
     : `${url}${result.signedURL.startsWith("/") ? "" : "/"}${result.signedURL}`;
 }
 
-// GET: Fetch applications for the admin dashboard.
+// GET: Fetch applications for admin dashboard
 export async function GET() {
   try {
     const applications = await prisma.careerApplication.findMany({
@@ -173,38 +174,112 @@ export async function GET() {
   }
 }
 
-// POST: Submit application and upload resume.
+// POST: Submit application
+// Supports JSON and multipart/form-data
 export async function POST(req: Request) {
   let uploadedResumePath: string | null = null;
+  let uploadedInThisRequest = false;
 
   try {
-    const formData = await req.formData();
+    const contentType = req.headers.get("content-type") || "";
 
-    const careerRoleId = String(formData.get("careerRoleId") || "");
-    const roleTitle = String(formData.get("roleTitle") || "");
-    const fullName = String(formData.get("fullName") || "");
-    const email = String(formData.get("email") || "");
-    const phone = String(formData.get("phone") || "");
-    const location = String(formData.get("location") || "");
-    const experience = String(formData.get("experience") || "");
-    const expectedCtc = String(formData.get("expectedCtc") || "");
-    const noticePeriod = String(formData.get("noticePeriod") || "");
-    const skills = String(formData.get("skills") || "");
-    const coverLetter = String(formData.get("coverLetter") || "");
+    let values: Record<string, string> = {};
+    let resume: File | null = null;
 
-    const resume = formData.get("resume");
+    // Handle multipart/form-data
+    if (contentType.includes("multipart/form-data")) {
+      const formData = await req.formData();
 
-    if (!fullName.trim() || !email.trim() || !phone.trim() || !roleTitle.trim()) {
+      for (const key of [
+        "careerRoleId",
+        "roleTitle",
+        "fullName",
+        "email",
+        "phone",
+        "location",
+        "experience",
+        "expectedCtc",
+        "noticePeriod",
+        "skills",
+        "coverLetter",
+        "resumeUrl",
+      ]) {
+        const value = formData.get(key);
+        values[key] =
+          typeof value === "string" ? value.trim() : "";
+      }
+
+      const resumeValue = formData.get("resume");
+      resume = resumeValue instanceof File ? resumeValue : null;
+    }
+
+    // Handle application/json
+    else if (contentType.includes("application/json")) {
+      const body = await req.json();
+
+      for (const key of [
+        "careerRoleId",
+        "roleTitle",
+        "fullName",
+        "email",
+        "phone",
+        "location",
+        "experience",
+        "expectedCtc",
+        "noticePeriod",
+        "skills",
+        "coverLetter",
+        "resumeUrl",
+      ]) {
+        values[key] =
+          body?.[key] === undefined || body?.[key] === null
+            ? ""
+            : String(body[key]).trim();
+      }
+    } else {
       return NextResponse.json(
         {
           success: false,
-          error: "Full Name, Email, Phone, and Position are required.",
+          error:
+            "Unsupported Content-Type. Send application/json or multipart/form-data.",
+        },
+        { status: 415 }
+      );
+    }
+
+    // Validate mandatory fields
+    const requiredFields: Array<[string, string]> = [
+      ["fullName", "Full Name"],
+      ["email", "Email"],
+      ["phone", "Phone"],
+      ["roleTitle", "Position"],
+      ["location", "Location"],
+      ["experience", "Experience"],
+      ["skills", "Skills"],
+      ["coverLetter", "Cover Letter"],
+    ];
+
+    const missingFields = requiredFields
+      .filter(([key]) => !values[key])
+      .map(([, label]) => label);
+
+    if (missingFields.length > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Please complete the required fields: ${missingFields.join(", ")}.`,
         },
         { status: 400 }
       );
     }
 
-    if (!(resume instanceof File) || resume.size === 0) {
+    // Upload resume or use previously uploaded resume path
+    if (resume && resume.size > 0) {
+      uploadedResumePath = await uploadResume(resume);
+      uploadedInThisRequest = true;
+    } else if (values.resumeUrl) {
+      uploadedResumePath = values.resumeUrl;
+    } else {
       return NextResponse.json(
         {
           success: false,
@@ -214,23 +289,21 @@ export async function POST(req: Request) {
       );
     }
 
-    // Upload first. If the database insert fails, remove the uploaded file.
-    uploadedResumePath = await uploadResume(resume);
-
+    // Save application in Prisma
     const application = await prisma.careerApplication.create({
       data: {
-        careerRoleId: careerRoleId.trim() || null,
-        roleTitle: roleTitle.trim(),
-        fullName: fullName.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        location: location.trim() || null,
-        experience: experience.trim() || null,
-        expectedCtc: expectedCtc.trim() || null,
-        noticePeriod: noticePeriod.trim() || null,
-        skills: skills.trim() || null,
+        careerRoleId: values.careerRoleId || null,
+        roleTitle: values.roleTitle,
+        fullName: values.fullName,
+        email: values.email,
+        phone: values.phone,
+        location: values.location,
+        experience: values.experience,
+        expectedCtc: values.expectedCtc || null,
+        noticePeriod: values.noticePeriod || null,
+        skills: values.skills,
         resumeUrl: uploadedResumePath,
-        coverLetter: coverLetter.trim() || null,
+        coverLetter: values.coverLetter,
         status: "New",
       },
     });
@@ -249,8 +322,8 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("Submit application error:", error);
 
-    // Clean up uploaded file if database creation failed.
-    if (uploadedResumePath) {
+    // Cleanup only files uploaded by this request
+    if (uploadedResumePath && uploadedInThisRequest) {
       try {
         const { url } = getSupabaseConfig();
 
@@ -259,7 +332,10 @@ export async function POST(req: Request) {
           headers: storageHeaders({
             "Content-Type": "application/json",
           }),
-          body: JSON.stringify({ prefixes: [uploadedResumePath] }),
+          body: JSON.stringify({
+            prefixes: [uploadedResumePath],
+          }),
+          cache: "no-store",
         });
       } catch (cleanupError) {
         console.error("Resume cleanup error:", cleanupError);
@@ -276,7 +352,7 @@ export async function POST(req: Request) {
   }
 }
 
-// DELETE: Delete an application.
+// DELETE: Delete application
 export async function DELETE(req: Request) {
   try {
     const { id } = await req.json();
@@ -303,8 +379,11 @@ export async function DELETE(req: Request) {
       where: { id },
     });
 
-    // Remove the stored resume as well.
-    if (application.resumeUrl && !isHttpUrl(application.resumeUrl)) {
+    // Delete stored resume
+    if (
+      application.resumeUrl &&
+      !isHttpUrl(application.resumeUrl)
+    ) {
       try {
         const { url } = getSupabaseConfig();
 
@@ -339,7 +418,7 @@ export async function DELETE(req: Request) {
   }
 }
 
-// PATCH: Update application status.
+// PATCH: Update application status
 export async function PATCH(req: Request) {
   try {
     const { id, status } = await req.json();

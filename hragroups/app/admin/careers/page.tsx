@@ -31,6 +31,25 @@ import {
   RefreshCw,
 } from "lucide-react";
 
+// Supports the signed URL returned by /api/careers/applications.
+function getResumeUrl(application: any): string | null {
+  const candidateUrl =
+    application?.resumeUrl ||
+    application?.resume?.url ||
+    application?.resumeDownloadUrl;
+
+  if (typeof candidateUrl !== "string" || !candidateUrl.trim()) return null;
+
+  try {
+    const parsed = new URL(candidateUrl);
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function AdminCareersPage() {
   const [activeTab, setActiveTab] = useState<"roles" | "applications" | "interviews">("applications");
   const [roles, setRoles] = useState<any[]>([]);
@@ -591,18 +610,22 @@ export default function AdminCareersPage() {
                           <span className="font-semibold text-slate-700">{app.experience || "Fresher"}</span>
                         </td>
                         <td className="py-4 px-3">
-                          {app.resumeUrl ? (
-                            <a
-                              href={app.resumeUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0052cc] font-bold text-[11px] transition-colors border border-blue-200"
-                            >
-                              <FileText className="w-3 h-3" />
-                              <span>View Resume</span>
-                            </a>
+                          {getResumeUrl(app) ? (
+                            <div className="flex flex-col items-start gap-1">
+                              <a
+                                href={getResumeUrl(app)!}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0052cc] font-bold text-[11px] transition-colors border border-blue-200"
+                              >
+                                <FileText className="w-3 h-3" />
+                                <span>View Resume</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                              <span className="text-[10px] text-emerald-600">Resume uploaded</span>
+                            </div>
                           ) : (
-                            <span className="text-slate-400 text-[11px]">No link</span>
+                            <span className="text-slate-400 text-[11px]">Resume unavailable</span>
                           )}
                         </td>
                         <td className="py-4 px-3">
@@ -1001,29 +1024,37 @@ export default function AdminCareersPage() {
             )}
 
             {/* Resume Action Buttons */}
-            {selectedApp.resumeUrl && (
-              <div className="pt-2 flex flex-wrap items-center gap-3">
-                <a
-                  href={selectedApp.resumeUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex-1 py-3 px-4 rounded-2xl bg-[#0052cc] hover:bg-[#003da8] text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm"
-                >
-                  <FileText className="w-4 h-4" />
-                  <span>View Full Resume / Portfolio Document</span>
-                  <ExternalLink className="w-3.5 h-3.5 ml-1" />
-                </a>
+            <div className="pt-2">
+              {getResumeUrl(selectedApp) ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <a
+                    href={getResumeUrl(selectedApp)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 py-3 px-4 rounded-2xl bg-[#0052cc] hover:bg-[#003da8] text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm"
+                  >
+                    <FileText className="w-4 h-4" />
+                    <span>View Full Resume</span>
+                    <ExternalLink className="w-3.5 h-3.5 ml-1" />
+                  </a>
 
-                <a
-                  href={selectedApp.resumeUrl}
-                  download
-                  className="py-3 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download</span>
-                </a>
-              </div>
-            )}
+                  <a
+                    href={getResumeUrl(selectedApp)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download
+                    className="py-3 px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download</span>
+                  </a>
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
+                  No accessible resume link was returned for this application. Check that the application API creates a signed Supabase Storage URL and returns it as <strong>resumeUrl</strong>.
+                </div>
+              )}
+            </div>
 
             {/* Modal Bottom Footer */}
             <div className="flex items-center justify-between pt-4 border-t border-slate-100">
