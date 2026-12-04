@@ -446,42 +446,57 @@ export default function CareersPage() {
                       <span>Resume &amp; Cover Note</span>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                      <div>
-                        <label className="text-xs font-mono text-white/70 block mb-2">
-                          Upload Resume File (PDF / DOCX) <span className="text-[#00c9ff]">*</span>
-                        </label>
-                        <div className="border border-dashed border-white/20 rounded-xl p-3.5 bg-white/5 text-center relative hover:border-[#00c9ff] transition-colors cursor-pointer flex items-center justify-center gap-2">
-                          <input
-                            type="file"
-                            accept=".pdf,.doc,.docx"
-                            onChange={(e) => {
-                              if (e.target.files && e.target.files[0]) {
-                                setApplicantResumeFile(e.target.files[0]);
-                              }
-                            }}
-                            className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                          />
-                          <UploadCloud className="w-4 h-4 text-[#00c9ff]" />
-                          <span className="text-xs font-mono text-white/80 truncate">
-                            {applicantResumeFile ? applicantResumeFile.name : "📁 Choose Resume PDF File"}
-                          </span>
-                        </div>
-                      </div>
+                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+  <div>
+    <label className="text-xs font-mono text-white/70 block mb-2">
+      Upload Resume File (PDF / DOCX)
+      <span className="text-[#00c9ff]">*</span>
+    </label>
 
-                      <div>
-                        <label className="text-xs font-mono text-white/70 block mb-2">
-                          Or provde resume link
-                        </label>
-                        <input
-                          type="url"
-                          value={applicantResumeUrl}
-                          onChange={(e) => setApplicantResumeUrl(e.target.value)}
-                          placeholder="https://linkedin.com/in/username or drive link"
-                          className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-sm text-white focus:outline-none focus:border-[#00c9ff] transition-all"
-                        />
-                      </div>
-                    </div>
+    <div className="border border-dashed border-white/20 rounded-xl p-3.5 bg-white/5 text-center relative hover:border-[#00c9ff] transition-colors cursor-pointer flex items-center justify-center gap-2">
+
+      <input
+        type="file"
+        accept=".pdf,.doc,.docx"
+        required={!applicantResumeUrl}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+
+          if (file) {
+            setApplicantResumeFile(file);
+            setApplicantResumeUrl("");
+          }
+        }}
+        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+      />
+
+      <UploadCloud className="w-4 h-4 text-[#00c9ff]" />
+
+      <span className="text-xs font-mono text-white/80 truncate">
+        {applicantResumeFile
+          ? applicantResumeFile.name
+          : "Choose Resume PDF / DOCX"}
+      </span>
+    </div>
+  </div>
+
+  <div>
+    <label className="text-xs font-mono text-white/70 block mb-2">
+      Or Provide Resume Link
+    </label>
+
+    <input
+      type="url"
+      value={applicantResumeUrl}
+      onChange={(e) => {
+        setApplicantResumeUrl(e.target.value);
+        setApplicantResumeFile(null);
+      }}
+      placeholder="LinkedIn / Google Drive link"
+      className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-sm text-white focus:outline-none focus:border-[#00c9ff]"
+    />
+  </div>
+</div>
 
                     <div>
                       <label className="text-xs font-mono text-white/70 block mb-2">
