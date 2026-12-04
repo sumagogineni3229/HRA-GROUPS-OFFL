@@ -468,6 +468,19 @@ export default function CareersPage() {
                           </span>
                         </div>
                       </div>
+
+                      <div>
+                        <label className="text-xs font-mono text-white/70 block mb-2">
+                          Or provde resume link
+                        </label>
+                        <input
+                          type="url"
+                          value={applicantResumeUrl}
+                          onChange={(e) => setApplicantResumeUrl(e.target.value)}
+                          placeholder="https://linkedin.com/in/username or drive link"
+                          className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-sm text-white focus:outline-none focus:border-[#00c9ff] transition-all"
+                        />
+                      </div>
                     </div>
 
                     <div>
