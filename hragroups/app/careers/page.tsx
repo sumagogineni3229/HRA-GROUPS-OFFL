@@ -449,7 +449,7 @@ export default function CareersPage() {
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
   <div>
     <label className="text-xs font-mono text-white/70 block mb-2">
-      Upload Resume File (PDF / DOCX)
+      Upload Resume coverletter (PDF / DOCX)
       <span className="text-[#00c9ff]">*</span>
     </label>
 
@@ -482,7 +482,7 @@ export default function CareersPage() {
 
   <div>
     <label className="text-xs font-mono text-white/70 block mb-2">
-      Or Provide Resume Link
+    Provide Resume Link
     </label>
 
     <input
@@ -492,7 +492,7 @@ export default function CareersPage() {
         setApplicantResumeUrl(e.target.value);
         setApplicantResumeFile(null);
       }}
-      placeholder="LinkedIn / Google Drive link"
+      placeholder=" Google Drive link"
       className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-sm text-white focus:outline-none focus:border-[#00c9ff]"
     />
   </div>
