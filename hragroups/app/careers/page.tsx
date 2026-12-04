@@ -440,62 +440,60 @@ export default function CareersPage() {
                   </div>
 
                   {/* Step 3: Resume Upload */}
-                  <div className="space-y-4">
+           
                     <div className="flex items-center gap-2 text-xs font-mono tracking-widest text-[#00c9ff] uppercase pb-2 border-b border-white/10">
                       <span className="w-5 h-5 rounded-full bg-[#00c9ff]/20 text-[#00c9ff] flex items-center justify-center text-[10px] font-bold">03</span>
                       <span>Resume &amp; Cover Note</span>
                     </div>
 
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-  <div>
-    <label className="text-xs font-mono text-white/70 block mb-2">
-      Upload Resume coverletter (PDF / DOCX)
-      <span className="text-[#00c9ff]">*</span>
-    </label>
+<div>
+  <label className="text-xs font-mono text-white/70 block mb-2">
+    Upload Resume (PDF / DOC / DOCX)
+    <span className="text-red-500 ml-1">*</span>
+  </label>
 
-    <div className="border border-dashed border-white/20 rounded-xl p-3.5 bg-white/5 text-center relative hover:border-[#00c9ff] transition-colors cursor-pointer flex items-center justify-center gap-2">
-
-      <input
-        type="file"
-        accept=".pdf,.doc,.docx"
-        required={!applicantResumeUrl}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-
-          if (file) {
-            setApplicantResumeFile(file);
-            setApplicantResumeUrl("");
-          }
-        }}
-        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-      />
-
-      <UploadCloud className="w-4 h-4 text-[#00c9ff]" />
-
-      <span className="text-xs font-mono text-white/80 truncate">
-        {applicantResumeFile
-          ? applicantResumeFile.name
-          : "Choose Resume PDF / DOCX"}
-      </span>
-    </div>
-  </div>
-
-  <div>
-    <label className="text-xs font-mono text-white/70 block mb-2">
-    Provide Resume Link
-    </label>
+  <div className="border border-dashed border-white/20 rounded-xl p-3.5 bg-white/5 text-center relative hover:border-[#00c9ff] transition-colors cursor-pointer flex items-center justify-center gap-2">
 
     <input
-      type="url"
-      value={applicantResumeUrl}
+      type="file"
+      accept=".pdf,.doc,.docx"
+      required
       onChange={(e) => {
-        setApplicantResumeUrl(e.target.value);
-        setApplicantResumeFile(null);
+        const file = e.target.files?.[0];
+
+        if (file) {
+          const allowedTypes = [
+            "application/pdf",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          ];
+
+          if (!allowedTypes.includes(file.type)) {
+            alert("Please upload only PDF, DOC, or DOCX files.");
+            e.target.value = "";
+            setApplicantResumeFile(null);
+            return;
+          }
+
+          setApplicantResumeFile(file);
+        }
       }}
-      placeholder=" Google Drive link"
-      className="w-full px-4 py-3 rounded-xl bg-white/5 border border-white/15 text-sm text-white focus:outline-none focus:border-[#00c9ff]"
+      className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
     />
+
+    <UploadCloud className="w-4 h-4 text-[#00c9ff]" />
+
+    <span className="text-xs font-mono text-white/80 truncate">
+      {applicantResumeFile
+        ? applicantResumeFile.name
+        : "Choose Resume PDF / DOC / DOCX"}
+    </span>
   </div>
+
+  <p className="text-xs text-white/40 mt-2">
+    Maximum file size: 5 MB. Resume upload is mandatory.
+  </p>
 </div>
 
                     <div>
