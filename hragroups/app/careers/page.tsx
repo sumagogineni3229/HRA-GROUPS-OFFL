@@ -177,7 +177,7 @@ export default function CareersPage() {
     "Work experience / employment history (if any)",
     "Skills and relevant certifications",
     "Expected CTC and notice period",
-    "Updated resume / portfolio (PDF format)",
+    "Updated resume",
   ];
 
   const filteredOpenings = useMemo(() => {
@@ -194,44 +194,24 @@ export default function CareersPage() {
 
   const handleJobFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    // Resume file is mandatory. A pasted URL cannot replace the uploaded file.
-    if (!applicantResumeFile) {
-      alert("Please upload your resume before submitting the application.");
-      return;
-    }
-
-    const allowedExtensions = /\\.(pdf|doc|docx)$/i;
-    if (!allowedExtensions.test(applicantResumeFile.name)) {
-      alert("Please upload your resume in PDF, DOC, or DOCX format.");
-      return;
-    }
-
-    const MAX_RESUME_SIZE = 5 * 1024 * 1024;
-    if (applicantResumeFile.size > MAX_RESUME_SIZE) {
-      alert("Resume file size must be 5 MB or less.");
-      return;
-    }
-
     setSubmittingApp(true);
 
     try {
-      let finalResumeUrl = "";
+      let finalResumeUrl = applicantResumeUrl;
 
-      // Upload the mandatory resume before creating the application.
-      const formData = new FormData();
-      formData.append("resume", applicantResumeFile);
-      const uploadRes = await fetch("/api/careers/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const uploadData = await uploadRes.json();
-
-      if (!uploadRes.ok || !uploadData.success || !uploadData.resumeUrl) {
-        throw new Error(uploadData.error || "Resume upload failed. Please try again.");
+      // If candidate attached a local file, upload it first to /api/careers/upload
+      if (applicantResumeFile) {
+        const formData = new FormData();
+        formData.append("resume", applicantResumeFile);
+        const uploadRes = await fetch("/api/careers/upload", {
+          method: "POST",
+          body: formData,
+        });
+        const uploadData = await uploadRes.json();
+        if (uploadData.success && uploadData.resumeUrl) {
+          finalResumeUrl = uploadData.resumeUrl;
+        }
       }
-
-      finalResumeUrl = uploadData.resumeUrl;
 
       const res = await fetch("/api/careers/applications", {
         method: "POST",
@@ -257,7 +237,7 @@ export default function CareersPage() {
         alert(data.error || "Failed to submit application");
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Network error. Please try again.");
+      alert("Network error. Please try again.");
     } finally {
       setSubmittingApp(false);
     }
@@ -469,52 +449,29 @@ export default function CareersPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                       <div>
                         <label className="text-xs font-mono text-white/70 block mb-2">
-                          Upload Resume File (PDF / DOC / DOCX) <span className="text-[#00c9ff]">*</span>
+                          Upload Resume File (PDF / DOCX) <span className="text-[#00c9ff]">*</span>
                         </label>
                         <div className="border border-dashed border-white/20 rounded-xl p-3.5 bg-white/5 text-center relative hover:border-[#00c9ff] transition-colors cursor-pointer flex items-center justify-center gap-2">
                           <input
                             type="file"
-                            accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                            required
+                            accept=".pdf,.doc,.docx"
                             onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) {
-                                setApplicantResumeFile(null);
-                                return;
+                              if (e.target.files && e.target.files[0]) {
+                                setApplicantResumeFile(e.target.files[0]);
                               }
-
-                              const allowedExtensions = /\\.(pdf|doc|docx)$/i;
-                              if (!allowedExtensions.test(file.name)) {
-                                alert("Only PDF, DOC, and DOCX resume files are accepted.");
-                                e.currentTarget.value = "";
-                                setApplicantResumeFile(null);
-                                return;
-                              }
-
-                              if (file.size > 5 * 1024 * 1024) {
-                                alert("Resume file size must be 5 MB or less.");
-                                e.currentTarget.value = "";
-                                setApplicantResumeFile(null);
-                                return;
-                              }
-
-                              setApplicantResumeFile(file);
                             }}
                             className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
                           />
                           <UploadCloud className="w-4 h-4 text-[#00c9ff]" />
                           <span className="text-xs font-mono text-white/80 truncate">
-                            {applicantResumeFile ? applicantResumeFile.name : "📁 Choose Resume File (Required)"}
+                            {applicantResumeFile ? applicantResumeFile.name : "📁 Choose Resume PDF File"}
                           </span>
                         </div>
-                        <p className="mt-2 text-[11px] text-white/45 font-mono">
-                          Required · PDF, DOC, or DOCX · Maximum 5 MB
-                        </p>
                       </div>
 
                       <div>
                         <label className="text-xs font-mono text-white/70 block mb-2">
-                          Additional Resume / Portfolio Link (Optional)
+                          Or Provide Link (LinkedIn / Google Drive / GitHub)
                         </label>
                         <input
                           type="url"
