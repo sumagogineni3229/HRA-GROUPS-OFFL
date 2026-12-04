@@ -76,7 +76,7 @@ export default function CareersPage() {
   const [applicantEmail, setApplicantEmail] = useState("");
   const [applicantPhone, setApplicantPhone] = useState("");
   const [applicantLocation, setApplicantLocation] = useState("Hyderabad, India");
-  const [applicantExperience, setApplicantExperience] = useState("Fresher / Entry Level");
+  const [applicantExperience, setApplicantExperience] = useState("Fresher");
   const [applicantSkills, setApplicantSkills] = useState("");
   const [applicantResumeUrl, setApplicantResumeUrl] = useState("");
   const [applicantResumeFile, setApplicantResumeFile] = useState<File | null>(null);
@@ -194,53 +194,23 @@ export default function CareersPage() {
 
   const handleJobFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    // Validate all required fields before making any API request.
-    if (
-      !applicantName.trim() ||
-      !applicantEmail.trim() ||
-      !applicantPhone.trim() ||
-      !applicantLocation.trim() ||
-      !applicantExperience.trim() ||
-      !applicantSkills.trim() ||
-      !applicantMessage.trim()
-    ) {
-      alert("Please complete all required fields.");
-      return;
-    }
-
-    if (!applicantResumeFile) {
-      alert("Please upload your resume. Resume upload is mandatory.");
-      return;
-    }
-
-    const allowedExtensions = ["pdf", "doc", "docx"];
-    const fileExtension = applicantResumeFile.name.split(".").pop()?.toLowerCase();
-    if (!fileExtension || !allowedExtensions.includes(fileExtension)) {
-      alert("Please upload your resume in PDF, DOC, or DOCX format.");
-      return;
-    }
-
-    if (applicantResumeFile.size > 5 * 1024 * 1024) {
-      alert("Resume file size must not exceed 5 MB.");
-      return;
-    }
-
     setSubmittingApp(true);
 
     try {
-      // Upload the resume first. Do not submit the application if upload fails.
-      const formData = new FormData();
-      formData.append("resume", applicantResumeFile);
+      let finalResumeUrl = applicantResumeUrl;
 
-      const uploadRes = await fetch("/api/careers/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const uploadData = await uploadRes.json().catch(() => ({}));
-
-      if (!uploadRes.ok || !uploadData.success || !uploadData.resumeUrl) {
-        throw new Error(uploadData.error || "Resume upload failed. Please try again.");
+      // If candidate attached a local file, upload it first to /api/careers/upload
+      if (applicantResumeFile) {
+        const formData = new FormData();
+        formData.append("resume", applicantResumeFile);
+        const uploadRes = await fetch("/api/careers/upload", {
+          method: "POST",
+          body: formData,
+        });
+        const uploadData = await uploadRes.json();
+        if (uploadData.success && uploadData.resumeUrl) {
+          finalResumeUrl = uploadData.resumeUrl;
+        }
       }
 
       const res = await fetch("/api/careers/applications", {
@@ -249,25 +219,25 @@ export default function CareersPage() {
         body: JSON.stringify({
           careerRoleId: selectedJobId,
           roleTitle: selectedJobTitle,
-          fullName: applicantName.trim(),
-          email: applicantEmail.trim(),
-          phone: applicantPhone.trim(),
-          location: applicantLocation.trim(),
+          fullName: applicantName,
+          email: applicantEmail,
+          phone: applicantPhone,
+          location: applicantLocation,
           experience: applicantExperience,
-          skills: applicantSkills.trim(),
-          resumeUrl: uploadData.resumeUrl,
-          coverLetter: applicantMessage.trim(),
+          skills: applicantSkills,
+          resumeUrl: finalResumeUrl,
+          coverLetter: applicantMessage,
         }),
       });
 
-      const data = await res.json().catch(() => ({}));
+      const data = await res.json();
       if (res.ok && data.success) {
         setAppSuccessMsg(true);
       } else {
-        throw new Error(data.error || "Failed to submit application.");
+        alert(data.error || "Failed to submit application");
       }
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Network error. Please try again.");
+      alert("Network error. Please try again.");
     } finally {
       setSubmittingApp(false);
     }
@@ -426,10 +396,9 @@ export default function CareersPage() {
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                       <div>
                         <label className="text-xs font-mono text-white/70 block mb-2">
-                          Experience Level <span className="text-[#00c9ff]">*</span>
+                          Experience Level
                         </label>
                         <select
-                          required
                           value={applicantExperience}
                           onChange={(e) => setApplicantExperience(e.target.value)}
                           className="w-full px-4 py-3 rounded-xl bg-[#040e1c] border border-white/15 text-sm text-white focus:outline-none focus:border-[#00c9ff] transition-all cursor-pointer"
@@ -444,11 +413,10 @@ export default function CareersPage() {
 
                       <div>
                         <label className="text-xs font-mono text-white/70 block mb-2">
-                          Current Location / City <span className="text-[#00c9ff]">*</span>
+                          Current Location / City
                         </label>
                         <input
                           type="text"
-                          required
                           value={applicantLocation}
                           onChange={(e) => setApplicantLocation(e.target.value)}
                           placeholder="e.g. Hyderabad, India / Bengaluru / Remote"
@@ -458,11 +426,10 @@ export default function CareersPage() {
 
                       <div>
                         <label className="text-xs font-mono text-white/70 block mb-2">
-                          Key Technical Skills / Stack <span className="text-[#00c9ff]">*</span>
+                          Key Technical Skills / Stack
                         </label>
                         <input
                           type="text"
-                          required
                           value={applicantSkills}
                           onChange={(e) => setApplicantSkills(e.target.value)}
                           placeholder="e.g. React, Next.js, Node.js, Python, AWS"
@@ -502,18 +469,8 @@ export default function CareersPage() {
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           ];
 
-          const allowedExtensions = ["pdf", "doc", "docx"];
-          const extension = file.name.split(".").pop()?.toLowerCase();
-
-          if (!allowedTypes.includes(file.type) && !allowedExtensions.includes(extension || "")) {
+          if (!allowedTypes.includes(file.type)) {
             alert("Please upload only PDF, DOC, or DOCX files.");
-            e.target.value = "";
-            setApplicantResumeFile(null);
-            return;
-          }
-
-          if (file.size > 5 * 1024 * 1024) {
-            alert("Resume file size must not exceed 5 MB.");
             e.target.value = "";
             setApplicantResumeFile(null);
             return;
@@ -541,11 +498,10 @@ export default function CareersPage() {
 
                     <div>
                       <label className="text-xs font-mono text-white/70 block mb-2">
-                        Brief Cover Note / Why HRA Groups? <span className="text-[#00c9ff]">*</span>
+                        Brief Cover Note / Why HRA Groups?
                       </label>
                       <textarea
                         rows={3}
-                        required
                         value={applicantMessage}
                         onChange={(e) => setApplicantMessage(e.target.value)}
                         placeholder="Tell us about your background, achievements, and why you are excited for this role..."
